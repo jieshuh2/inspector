@@ -26,7 +26,10 @@ import {
   type AgentSessionSummary,
 } from "@/shared/agent-session-protocol";
 import type { AgentApprovalOutcome } from "@/shared/agent-session-trace";
-import { LOCAL_CONSENT_HEADER } from "@/lib/local-computer-consent";
+import {
+  clearStoredLocalComputerConsent,
+  LOCAL_CONSENT_HEADER,
+} from "@/lib/local-computer-consent";
 import { authFetch } from "@/lib/session-token";
 
 export const AGENT_SESSIONS_WS_PATH = "/api/web/agent-sessions";
@@ -103,6 +106,13 @@ export async function mintAgentSessionNonce(args: {
     typeof json?.nonce !== "string" ||
     json.nonce.length < 16
   ) {
+    if (
+      response.status === 403 &&
+      typeof json?.error === "string" &&
+      json.error.toLowerCase().includes("consent")
+    ) {
+      clearStoredLocalComputerConsent();
+    }
     throw new Error(
       typeof json?.error === "string"
         ? `Couldn't start agent sessions: ${json.error}`
