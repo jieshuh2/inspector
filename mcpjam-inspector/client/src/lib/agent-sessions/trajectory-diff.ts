@@ -32,13 +32,28 @@ import {
 
 export * from "./trajectory-diff-model";
 
+function collectKnownToolNames(
+  toolsMetadata?: Record<string, Record<string, unknown>>,
+  toolServerMap?: Record<string, string>,
+): string[] {
+  return Array.from(
+    new Set([
+      ...Object.keys(toolsMetadata ?? {}),
+      ...Object.keys(toolServerMap ?? {}),
+    ]),
+  );
+}
+
 function projectLocalAgentTurns(
   lane: TrajectoryLaneInputLocal,
 ): TrajectoryLaneTurn[] {
   const events: readonly AgentTraceEvent[] = lane.view?.events ?? [];
   if (events.length === 0) return [];
 
-  const knownToolNames = Object.keys(lane.toolsMetadata ?? {});
+  const knownToolNames = collectKnownToolNames(
+    lane.toolsMetadata,
+    lane.toolServerMap,
+  );
   const turns: TrajectoryLaneTurn[] = [];
 
   interface MutableTurn {
@@ -336,7 +351,10 @@ function projectHostedTurns(
 ): TrajectoryLaneTurn[] {
   if (lane.messages.length === 0) return [];
 
-  const knownToolNames = Object.keys(lane.toolsMetadata ?? {});
+  const knownToolNames = collectKnownToolNames(
+    lane.toolsMetadata,
+    lane.toolServerMap,
+  );
   const turns: TrajectoryLaneTurn[] = [];
   let current: {
     turnIndex: number;

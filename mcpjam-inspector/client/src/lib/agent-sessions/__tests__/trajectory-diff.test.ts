@@ -424,4 +424,78 @@ describe("buildTrajectoryDiff", () => {
     expect(diff.lanes[0]?.turn?.durationMs).toBe(900);
     expect(diff.lanes[1]?.turn?.durationMs).toBe(600);
   });
+
+  it("aligns spaced colon prefixes (Codex `local_host: add`) and classifies non-UI MCP tools via toolServerMap", () => {
+    expect(
+      normalizeTrajectoryToolName("local_host: add", undefined, [], ["local host"]),
+    ).toEqual({ canonicalName: "add", origin: "mcp" });
+
+    const hostedMessages = [
+      {
+        id: "u1",
+        role: "user",
+        parts: [{ type: "text", text: "Add 42 + 58" }],
+      },
+      {
+        id: "a1",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-add",
+            toolCallId: "h-1",
+            state: "output-available",
+            input: { a: 42, b: 58 },
+            output: "100",
+          },
+          { type: "text", text: "100" },
+        ],
+      },
+    ] as unknown as UIMessage[];
+
+    const codexView = buildView("s-codex", [
+      { at: 1000, body: { type: "user_message", text: "Add 42 + 58" } },
+      {
+        at: 1100,
+        body: {
+          type: "tool_call",
+          toolCallId: "cx-1",
+          title: "local_host: add",
+          rawInput: { a: 42, b: 58 },
+          status: "completed",
+        },
+      },
+      { at: 1300, body: { type: "turn_end", stopReason: "end_turn" } },
+    ]);
+
+    const diff = buildTrajectoryDiff([
+      {
+        kind: "hosted",
+        id: "host:claude",
+        label: "Claude",
+        subtitle: "Claude Haiku 5.5",
+        messages: hostedMessages,
+        summary: null,
+        mcpServerNames: ["local host"],
+        toolsMetadata: {},
+        toolServerMap: { add: "local host" },
+      },
+      {
+        kind: "local",
+        id: "local:codex",
+        label: "Codex",
+        subtitle: "6.2 Sol",
+        view: codexView,
+        ready: true,
+        busy: false,
+        mcpServerNames: ["local host"],
+        toolsMetadata: {},
+        toolServerMap: { add: "local host" },
+      },
+    ]);
+
+    expect(diff.rows[0]?.alignment).toBe("aligned");
+    expect(diff.rows[0]?.cells["host:claude"]?.origin).toBe("mcp");
+    expect(diff.rows[0]?.cells["local:codex"]?.canonicalName).toBe("add");
+    expect(diff.lanes[0]?.behaviorTags.some((t) => t.kind === "local_fallback")).toBe(false);
+  });
 });

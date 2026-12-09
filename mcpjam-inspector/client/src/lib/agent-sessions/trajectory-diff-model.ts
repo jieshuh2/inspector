@@ -283,7 +283,8 @@ export function normalizeTrajectoryToolName(
         const afterPrefix = candidate
           .replace(/^[^a-zA-Z0-9]+/, "")
           .slice(slug.length)
-          .replace(/^[-_:/.]+/, "");
+          .replace(/^[-_:/.\s]+/, "")
+          .trim();
         if (afterPrefix) {
           return { canonicalName: afterPrefix, origin: "mcp" };
         }
