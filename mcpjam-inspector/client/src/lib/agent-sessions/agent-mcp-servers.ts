@@ -32,11 +32,36 @@ function extractHeaders(
   return entries;
 }
 
+/**
+ * Sanitizes a Playground server display name into an ACP/Codex-safe MCP server
+ * identifier (`^[a-zA-Z0-9_-]+$`), deduplicating collisions across servers.
+ */
+export function sanitizeAgentMcpServerName(
+  rawName: string,
+  usedNames?: Set<string>,
+): string {
+  const cleaned = rawName
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  const base = cleaned || "mcp_server";
+  if (!usedNames) return base;
+  let candidate = base;
+  let suffix = 2;
+  while (usedNames.has(candidate)) {
+    candidate = `${base}_${suffix}`;
+    suffix += 1;
+  }
+  usedNames.add(candidate);
+  return candidate;
+}
+
 export function buildAgentMcpServers(
   selectedNames: readonly string[],
   servers: Readonly<Record<string, ServerWithName>>,
 ): AgentMcpServer[] {
   const result: AgentMcpServer[] = [];
+  const usedNames = new Set<string>();
   for (const name of selectedNames) {
     if (result.length >= 32) break;
     const entry = servers[name];
@@ -55,7 +80,7 @@ export function buildAgentMcpServers(
       }
       result.push({
         type: "http",
-        name: entry.name,
+        name: sanitizeAgentMcpServerName(entry.name, usedNames),
         url,
         headers: extractHeaders(config.requestInit?.headers),
       });
@@ -66,7 +91,7 @@ export function buildAgentMcpServers(
         .map(([k, v]) => ({ name: k, value: v }));
       result.push({
         type: "stdio",
-        name: entry.name,
+        name: sanitizeAgentMcpServerName(entry.name, usedNames),
         command: config.command,
         args: (config.args ?? []).slice(0, 64),
         env: envEntries,

@@ -61,7 +61,7 @@ export function resolveLocalAgentMcpAppTool(
       continue;
     }
     const prefix = title.slice(0, title.length - toolName.length);
-    const prefixSlug = normalizeSlug(prefix);
+    const prefixSlug = normalizeSlug(prefix).replace(/^mcp-/, "");
     const serverSlug = normalizeSlug(candidate.serverId);
     if (prefixSlug && serverSlug && prefixSlug === serverSlug) {
       return candidate;

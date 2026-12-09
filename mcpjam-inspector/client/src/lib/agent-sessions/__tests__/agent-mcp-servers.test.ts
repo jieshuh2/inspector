@@ -53,4 +53,32 @@ describe("buildAgentMcpServers", () => {
       },
     ]);
   });
+
+  it("sanitizes server display names with spaces or punctuation for Codex/ACP compatibility", () => {
+    const servers: Record<string, ServerWithName> = {
+      "Excalidraw (App)": makeServer("Excalidraw (App)", {
+        url: new URL("https://mcp.excalidraw.com/mcp"),
+      }),
+      "Excalidraw [App]": makeServer("Excalidraw [App]", {
+        url: new URL("https://mcp.excalidraw.com/v2"),
+      }),
+    };
+
+    expect(
+      buildAgentMcpServers(["Excalidraw (App)", "Excalidraw [App]"], servers),
+    ).toEqual([
+      {
+        type: "http",
+        name: "Excalidraw_App",
+        url: "https://mcp.excalidraw.com/mcp",
+        headers: [],
+      },
+      {
+        type: "http",
+        name: "Excalidraw_App_2",
+        url: "https://mcp.excalidraw.com/v2",
+        headers: [],
+      },
+    ]);
+  });
 });
