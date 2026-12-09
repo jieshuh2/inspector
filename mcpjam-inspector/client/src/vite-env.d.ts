@@ -10,6 +10,7 @@ interface ImportMetaEnv {
   readonly VITE_MCPJAM_SANDBOX_ORIGIN?: string;
   readonly VITE_MCPJAM_VIEW_MOUNT?: string;
   readonly VITE_MCPJAM_VIEW_SUBDOMAINS?: string;
+  readonly VITE_MCPJAM_PLAYGROUND_TRAJECTORY_DIFF_ENABLED?: string;
   readonly VITE_ENVIRONMENT?: string;
   // more env variables...
 }

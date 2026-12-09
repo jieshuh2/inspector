@@ -52,6 +52,7 @@ export const CLIENT_FEATURE_FLAG_KEYS = [
   "org-model-gateways",
   "platform-post-launch",
   "playground-multi-model-sessions",
+  "playground-trajectory-diff-enabled",
   "plugin-extensions-enabled",
   "plugins-enabled",
   "pricing-feature-signin-required",
