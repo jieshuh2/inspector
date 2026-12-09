@@ -105,8 +105,17 @@ export function LaneSummaryCard({ lane }: { lane: TrajectoryLaneColumn }) {
   const totalTokens = turn?.usage?.totalTokens;
   const cachedTokens = turn?.usage?.cachedReadTokens;
   const cachePct =
-    turn?.usage?.inputTokens && cachedTokens
-      ? Math.round((cachedTokens / turn.usage.inputTokens) * 100)
+    turn?.usage?.inputTokens !== undefined && cachedTokens && cachedTokens > 0
+      ? Math.min(
+          100,
+          Math.round(
+            (cachedTokens /
+              (cachedTokens > turn.usage.inputTokens
+                ? turn.usage.inputTokens + cachedTokens
+                : turn.usage.inputTokens)) *
+              100,
+          ),
+        )
       : null;
   const contextPct =
     lane.contextUsed !== null && lane.contextSize && lane.contextSize > 0
