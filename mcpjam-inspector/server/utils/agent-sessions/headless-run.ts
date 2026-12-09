@@ -85,16 +85,20 @@ export const DEFAULT_HEADLESS_TIMEOUT_MS = 10 * 60_000;
 const CANCEL_GRACE_MS = 10_000;
 
 const BYPASS_MODE: AgentInitialConfig = { id: "mode", value: "bypassPermissions" };
+const COPILOT_BYPASS: AgentInitialConfig = { id: "allow_all", value: "on" };
 
 /** The task's settings, plus the mode the permission policy needs. */
 export function configForPolicy(
   config: readonly AgentInitialConfig[],
   policy: PermissionPolicy,
+  cli?: AgentCliId,
 ): AgentInitialConfig[] {
-  if (policy !== "bypass" || config.some((entry) => entry.id === "mode")) {
+  if (policy !== "bypass") return [...config];
+  const bypass = cli === "copilot" ? COPILOT_BYPASS : BYPASS_MODE;
+  if (config.some((entry) => entry.id === bypass.id)) {
     return [...config];
   }
-  return [...config, BYPASS_MODE];
+  return [...config, bypass];
 }
 
 function pickOption(
@@ -217,7 +221,7 @@ export async function runHeadlessTask(
     cli: task.cli,
     cwd: task.cwd,
     mcpServers: task.mcpServers,
-    config: configForPolicy(task.config ?? [], policy),
+    config: configForPolicy(task.config ?? [], policy, task.cli),
   });
 
   const events: AgentTraceEvent[] = [];

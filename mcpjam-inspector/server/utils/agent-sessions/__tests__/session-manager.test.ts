@@ -170,6 +170,25 @@ it("creates a project-specific default workspace only on start and preserves its
   await manager.shutdown();
 });
 
+it("creates isolated per-agent default workspaces so parallel harnesses do not share files", async () => {
+  const manager = makeManager({ workspaceRoot: join(dir, "workspaces") });
+  const codexCwd = manager.defaultWorkingDirectoryForAgent("proj_iso", "codex");
+  const copilotCwd = manager.defaultWorkingDirectoryForAgent("proj_iso", "copilot");
+  expect(codexCwd).not.toBe(copilotCwd);
+  expect(existsSync(codexCwd)).toBe(false);
+  expect(existsSync(copilotCwd)).toBe(false);
+
+  const codexSession = manager.createSession({ projectId: "proj_iso", cli: "codex", cwd: codexCwd });
+  const copilotSession = manager.createSession({ projectId: "proj_iso", cli: "copilot", cwd: copilotCwd });
+  await Promise.all([codexSession.started, copilotSession.started]);
+
+  expect(existsSync(codexCwd)).toBe(true);
+  expect(existsSync(copilotCwd)).toBe(true);
+  writeFileSync(join(codexCwd, "dog.svg"), "<svg/>");
+  expect(existsSync(join(copilotCwd, "dog.svg"))).toBe(false);
+  await manager.shutdown();
+});
+
 describe("AgentSessionManager", () => {
   it("restores the persisted native conversation after a server restart and ignores the old process", async () => {
     const first = makeManager();

@@ -175,4 +175,13 @@ describe("configForPolicy", () => {
       { id: "mode", value: "plan" },
     ]);
   });
+
+  it("uses allow_all bypass config for Copilot and respects explicit allow_all", () => {
+    expect(configForPolicy([], "bypass", "copilot")).toEqual([
+      { id: "allow_all", value: "on" },
+    ]);
+    expect(
+      configForPolicy([{ id: "allow_all", value: "off" }], "bypass", "copilot"),
+    ).toEqual([{ id: "allow_all", value: "off" }]);
+  });
 });

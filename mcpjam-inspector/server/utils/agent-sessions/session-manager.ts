@@ -131,6 +131,11 @@ export class AgentSessionManager {
     return join(this.workspaceRoot, hash);
   }
 
+  /** Per-agent isolated subdirectory under the project's default workspace. */
+  defaultWorkingDirectoryForAgent(projectId: string, cli: AgentCliId): string {
+    return join(this.defaultWorkingDirectory(projectId), cli);
+  }
+
   /**
    * Create a session and start its agent in the background. The summary is
    * returned at once in `starting`; `started` settles (never rejects) once the
@@ -144,7 +149,10 @@ export class AgentSessionManager {
     /** Settings applied, in order, before the session is `running`. */
     config?: readonly AgentInitialConfig[];
   }): { session: AgentSessionSummary; started: Promise<void> } {
-    if (args.cwd === this.defaultWorkingDirectory(args.projectId)) {
+    const isManagedDefaultWorkspace =
+      args.cwd === this.defaultWorkingDirectory(args.projectId) ||
+      args.cwd === this.defaultWorkingDirectoryForAgent(args.projectId, args.cli);
+    if (isManagedDefaultWorkspace) {
       try {
         mkdirSync(args.cwd, { recursive: true, mode: 0o700 });
       } catch (error) {
