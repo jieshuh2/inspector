@@ -32,6 +32,7 @@ vi.mock("@/stores/preferences/preferences-provider", () => ({
 
 import {
   CLAUDE_AGENT,
+  CODEX_AGENT,
   COPILOT_AGENT,
 } from "@/lib/agent-sessions/local-agents";
 import { LocalAgentPane } from "../local-agent-pane";
@@ -575,5 +576,105 @@ describe("LocalAgentPane", () => {
     expect(screen.queryByRole("button", { name: "Chat" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Trace" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Raw" })).toBeNull();
+  });
+
+  it("shows the green completion check mark when a turn finishes for every local agent", async () => {
+    for (const agent of [CODEX_AGENT, COPILOT_AGENT, CLAUDE_AGENT]) {
+      const projectId = `proj-done-${agent.cli}-${projectSeq++}`;
+      const sessionId = `sess-done-${agent.cli}`;
+      const store = new AgentSessionsStore(projectId);
+      const beforeCount = FakeAgentWebSocket.instances.length;
+      const { unmount } = render(
+        <LocalAgentPane
+          agent={agent}
+          projectId={projectId}
+          store={store}
+          sessionId={sessionId}
+        />,
+      );
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Connect to this machine" }),
+      );
+      await vi.waitFor(() =>
+        expect(FakeAgentWebSocket.instances).toHaveLength(beforeCount + 1),
+      );
+      const ws = FakeAgentWebSocket.latest();
+      act(() => {
+        ws.open();
+        ws.emit({
+          sessionId,
+          channel: "control",
+          seq: 1,
+          payload: {
+            type: "event",
+            event: {
+              sessionId,
+              seq: 1,
+              at: 1001,
+              type: "state_changed",
+              state: "running",
+            },
+          },
+        });
+      });
+
+      expect(screen.queryByTestId(`${agent.testIdPrefix}-complete-check`)).toBeNull();
+
+      act(() => {
+        ws.emit({
+          sessionId,
+          channel: "chat",
+          seq: 2,
+          payload: {
+            type: "event",
+            event: {
+              sessionId,
+              seq: 2,
+              at: 1010,
+              type: "user_message",
+              text: "Hello",
+            },
+          },
+        });
+        ws.emit({
+          sessionId,
+          channel: "chat",
+          seq: 3,
+          payload: {
+            type: "event",
+            event: {
+              sessionId,
+              seq: 3,
+              at: 1020,
+              type: "agent_message_chunk",
+              text: "Done",
+            },
+          },
+        });
+        ws.emit({
+          sessionId,
+          channel: "chat",
+          seq: 4,
+          payload: {
+            type: "event",
+            event: {
+              sessionId,
+              seq: 4,
+              at: 1030,
+              type: "turn_end",
+              stopReason: "end_turn",
+            },
+          },
+        });
+      });
+
+      await vi.waitFor(() =>
+        expect(
+          screen.getByTestId(`${agent.testIdPrefix}-complete-check`),
+        ).toBeTruthy(),
+      );
+      unmount();
+    }
   });
 });

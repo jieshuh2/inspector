@@ -5,7 +5,10 @@ import { buildCompareDiffLanes } from "@/components/playground/playground-compar
 import { usePlaygroundTrajectoryDiffEnabled } from "@/hooks/usePlaygroundTrajectoryDiffEnabled";
 import { buildAgentMcpServers } from "@/lib/agent-sessions/agent-mcp-servers";
 import { useLocalAgents } from "@/hooks/use-local-agents";
-import { localAgentLogo } from "@/lib/agent-sessions/local-agents";
+import {
+  localAgentCompareLaneStatus,
+  localAgentLogo,
+} from "@/lib/agent-sessions/local-agents";
 import type { EventAtTurn } from "@/shared/event-at-turn";
 import { usePlaygroundEventAgentTools } from "@/components/playground/events/PlaygroundEventsProvider";
 import { chatOffersEventAgentTools } from "@/components/playground/events/agent-tools-gate";
@@ -7976,11 +7979,11 @@ export function PlaygroundMain({
                               local.agent,
                               globalThemeMode,
                             ),
-                            status: local.busy
-                              ? ("running" as const)
-                              : local.entry?.summary?.state === "crashed"
-                                ? ("error" as const)
-                                : undefined,
+                            status: localAgentCompareLaneStatus({
+                              busy: local.busy,
+                              state: local.entry?.summary?.state,
+                              view: local.entry?.view,
+                            }),
                           })),
                         ]
                       : modelCompareCards.map((entry) => ({

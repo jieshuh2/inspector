@@ -7,6 +7,7 @@ import {
   defaultWorkingDirectoryForLocalAgent,
   isDefaultWorkingDirectoryForLocalAgent,
   LOCAL_AGENTS,
+  localAgentCompareLaneStatus,
   startConfigFor,
 } from "../local-agents";
 
@@ -108,5 +109,57 @@ describe("LOCAL_AGENTS", () => {
         "copilot",
       ),
     ).toBe(false);
+  });
+
+  it("maps local agent turn states to compare lane statuses including ready when done", () => {
+    expect(
+      localAgentCompareLaneStatus({ busy: false, state: "running", view: { items: [], turnActive: false } }),
+    ).toBe("idle");
+    expect(
+      localAgentCompareLaneStatus({ busy: true, state: "running", view: { items: [], turnActive: true } }),
+    ).toBe("running");
+    expect(
+      localAgentCompareLaneStatus({
+        busy: false,
+        state: "running",
+        view: {
+          turnActive: false,
+          items: [
+            { kind: "user", key: "u1", text: "Draw a dog" },
+            { kind: "agent", key: "a1", text: "Done." },
+            { kind: "turn_end", key: "e1", stopReason: "end_turn" },
+          ],
+        },
+      }),
+    ).toBe("ready");
+    expect(
+      localAgentCompareLaneStatus({
+        busy: false,
+        state: "running",
+        view: {
+          turnActive: false,
+          items: [
+            { kind: "user", key: "u1", text: "Draw a dog" },
+            { kind: "turn_end", key: "e1", stopReason: "cancelled" },
+          ],
+        },
+      }),
+    ).toBe("cancelled");
+    expect(
+      localAgentCompareLaneStatus({
+        busy: false,
+        state: "running",
+        view: {
+          turnActive: false,
+          items: [
+            { kind: "user", key: "u1", text: "Draw a dog" },
+            { kind: "error", key: "err1", message: "Model unavailable" },
+          ],
+        },
+      }),
+    ).toBe("error");
+    expect(
+      localAgentCompareLaneStatus({ busy: false, state: "crashed", view: null }),
+    ).toBe("error");
   });
 });

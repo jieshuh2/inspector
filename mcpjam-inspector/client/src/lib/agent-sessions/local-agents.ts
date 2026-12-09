@@ -2,6 +2,11 @@ import type {
   AgentCliId,
   AgentInitialConfig,
 } from "@/shared/agent-session-protocol";
+import type {
+  AgentSessionState,
+  AgentStopReason,
+} from "@/shared/agent-session-trace";
+import type { AgentSessionView } from "@/lib/agent-sessions/agent-session-view";
 
 /** A setting the user can pick before a session starts. */
 export interface LocalAgentStartOption {
@@ -254,4 +259,62 @@ export function isDefaultWorkingDirectoryForLocalAgent(
     cwd === projectDefaultWorkspace ||
     cwd === defaultWorkingDirectoryForLocalAgent(projectDefaultWorkspace, cli)
   );
+}
+
+export type LocalAgentCompareLaneStatus =
+  | "idle"
+  | "running"
+  | "ready"
+  | "error"
+  | "cancelled";
+
+/**
+ * Derives the compare-lane status (`idle` / `running` / `ready` / `error` /
+ * `cancelled`) for any local ACP agent (Codex, Copilot, Claude Code) so
+ * finished turns show the same green completion indicator as hosted clients.
+ */
+export function localAgentCompareLaneStatus(args: {
+  busy: boolean;
+  state?: AgentSessionState | null;
+  view?: Pick<AgentSessionView, "items" | "turnActive"> | null;
+}): LocalAgentCompareLaneStatus {
+  if (args.busy || args.view?.turnActive) return "running";
+  if (args.state === "crashed") return "error";
+
+  const items = args.view?.items ?? [];
+  let lastUserIndex = -1;
+  for (let i = items.length - 1; i >= 0; i -= 1) {
+    if (items[i]?.kind === "user") {
+      lastUserIndex = i;
+      break;
+    }
+  }
+  if (lastUserIndex === -1) return "idle";
+
+  const turnItems = items.slice(lastUserIndex + 1);
+  let lastTurnEndIndex = -1;
+  let lastTurnEndStopReason: AgentStopReason | null = null;
+  let lastErrorIndex = -1;
+  let hasAgentOutput = false;
+
+  for (let i = 0; i < turnItems.length; i += 1) {
+    const item = turnItems[i];
+    if (!item) continue;
+    if (item.kind === "turn_end") {
+      lastTurnEndIndex = i;
+      lastTurnEndStopReason = item.stopReason;
+    } else if (item.kind === "error") {
+      lastErrorIndex = i;
+    } else if (item.kind === "agent") {
+      hasAgentOutput = true;
+    }
+  }
+
+  if (lastErrorIndex > lastTurnEndIndex) return "error";
+  if (lastTurnEndIndex !== -1) {
+    return lastTurnEndStopReason === "cancelled" ? "cancelled" : "ready";
+  }
+  if (args.state === "stopped") return "cancelled";
+  if (hasAgentOutput) return "ready";
+  return "idle";
 }

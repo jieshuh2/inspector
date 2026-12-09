@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
-import { Loader2, Play, Plug, RotateCcw, Square } from "lucide-react";
+import { CircleCheck, Loader2, Play, Plug, RotateCcw, Square } from "lucide-react";
 import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
 import { ScrollToBottomButton } from "@/components/chat-v2/shared/scroll-to-bottom-button";
 import { Badge } from "@mcpjam/design-system/badge";
@@ -32,6 +32,7 @@ import type { AgentMcpServer } from "@/shared/agent-session-protocol";
 import {
   defaultWorkingDirectoryForLocalAgent,
   isDefaultWorkingDirectoryForLocalAgent,
+  localAgentCompareLaneStatus,
   localAgentLogo,
   startConfigFor,
   type LocalAgentDescriptor,
@@ -227,6 +228,16 @@ function ConnectedLocalAgentPane({
     turnActive,
     waitingCount,
   );
+  const turnCompleted =
+    connected &&
+    sessionState === "running" &&
+    !turnActive &&
+    !awaitingApproval &&
+    localAgentCompareLaneStatus({
+      busy: turnActive,
+      state: sessionState,
+      view: entry?.view,
+    }) === "ready";
 
   const logoSrc = localAgentLogo(agent, themeMode === "dark" ? "dark" : "light");
 
@@ -412,6 +423,12 @@ function ConnectedLocalAgentPane({
               sessionState === "starting" ||
               (turnActive && !awaitingApproval) ? (
                 <Loader2 className="size-3 animate-spin" aria-hidden />
+              ) : turnCompleted ? (
+                <CircleCheck
+                  className="size-3 text-success"
+                  data-testid={`${agent.testIdPrefix}-complete-check`}
+                  aria-hidden
+                />
               ) : null}
               {statusLabel}
             </Badge>
