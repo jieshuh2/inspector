@@ -1,5 +1,7 @@
 import { usePublishEventAgent } from "@/components/playground/events/event-agent-bridge";
 import { LocalAgentPane } from "@/components/playground/local-agent-pane";
+import { TrajectoryDiffView } from "@/components/playground/trajectory-diff-view";
+import { buildCompareDiffLanes } from "@/components/playground/playground-compare-diff-lanes";
 import { buildAgentMcpServers } from "@/lib/agent-sessions/agent-mcp-servers";
 import { useLocalAgents } from "@/hooks/use-local-agents";
 import { localAgentLogo } from "@/lib/agent-sessions/local-agents";
@@ -892,6 +894,7 @@ export function PlaygroundMain({
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [traceViewMode, setTraceViewMode] =
     useState<PlaygroundTraceViewMode>("chat");
+  const [showCompareDiff, setShowCompareDiff] = useState(false);
   const [isWidgetFullscreen, setIsWidgetFullscreen] = useState(false);
   const [isFullscreenChatOpen, setIsFullscreenChatOpen] = useState(false);
   const [isTakeoverChatOpen, setIsTakeoverChatOpen] = useState(false);
@@ -3182,6 +3185,12 @@ export function PlaygroundMain({
     (localAgents.enabled ||
       (traceViewsSupported &&
         (!isMultiModelLayoutMode || !effectiveHasMessages)));
+  const canShowCompareDiff =
+    !tester &&
+    ((isMultiHostMode &&
+      clientResolutions.length + localAgents.active.length >= 2) ||
+      (isMultiModelMode && modelCompareCards.length >= 2));
+  const compareDiffActive = canShowCompareDiff && showCompareDiff;
   const activeTraceViewMode: PlaygroundTraceViewMode = showTraceViewTabs
     ? traceViewMode
     : "chat";
@@ -3190,6 +3199,7 @@ export function PlaygroundMain({
     isMultiModelMode &&
     !effectiveHasMessages &&
     showLiveTraceDiagnostics &&
+    !compareDiffActive &&
     !showPostConnectGuide;
   const multiModelTracePanelModel =
     selectedModel ?? resolvedSelectedModels[0] ?? null;
@@ -7742,8 +7752,13 @@ export function PlaygroundMain({
             mode={activeTraceViewMode}
             onModeChange={(mode) => {
               if (mode === "tools") return;
+              setShowCompareDiff(false);
               setTraceViewMode(mode);
             }}
+            showDiffTab={canShowCompareDiff}
+            diffActive={compareDiffActive}
+            onSelectDiff={() => setShowCompareDiff(true)}
+            onExitDiff={() => setShowCompareDiff(false)}
             activeProjectId={activeProjectId}
             onSaveHostContext={onSaveHostContext}
             protocol={selectedProtocol}
@@ -7908,10 +7923,38 @@ export function PlaygroundMain({
                 }
                 className={cn(
                   "flex flex-1 min-h-0 flex-col overflow-hidden",
-                  !effectiveHasMessages && !isMultiHostMode && "hidden",
+                  !effectiveHasMessages &&
+                    !isMultiHostMode &&
+                    !compareDiffActive &&
+                    "hidden",
                 )}
-                aria-hidden={!effectiveHasMessages && !isMultiHostMode}
+                aria-hidden={
+                  !effectiveHasMessages && !isMultiHostMode && !compareDiffActive
+                }
               >
+                {compareDiffActive ? (
+                  <TrajectoryDiffView
+                    lanes={buildCompareDiffLanes({
+                      isMultiHostMode,
+                      clientResolutions,
+                      localAgents: localAgents.active,
+                      modelCompareCards,
+                      compareTranscripts: compareTranscriptsRef.current,
+                      compareSummaries,
+                      clientTranscriptKey,
+                      themeMode: globalThemeMode,
+                      mcpServerNames: selectedServers,
+                      toolsMetadata,
+                      toolServerMap,
+                    })}
+                  />
+                ) : null}
+                <div
+                  className={cn(
+                    "flex min-h-0 flex-1 flex-col overflow-hidden",
+                    compareDiffActive && "hidden",
+                  )}
+                >
                 <PlaygroundCompareLayout
                   lanes={
                     isMultiHostMode
@@ -8276,6 +8319,7 @@ export function PlaygroundMain({
                         ));
                       })}
                 </PlaygroundCompareLayout>
+                </div>
 
                 {!showMultiModelTraceEmptyPanel ? (
                   <div className="shrink-0 border-t border-border bg-background/80 backdrop-blur-sm">

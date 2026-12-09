@@ -1,6 +1,7 @@
 import {
   AlignLeft,
   Code2,
+  GitCompareArrows,
   Hammer,
   ClipboardCheck,
   ListChecks,
@@ -36,6 +37,9 @@ export function TraceViewModeTabs({
   showBrowserTab = false,
   browserActive = false,
   onSelectBrowser,
+  showDiffTab = false,
+  diffActive = false,
+  onSelectDiff,
   layout = "default",
   appearance = "default",
   className,
@@ -64,6 +68,10 @@ export function TraceViewModeTabs({
   browserActive?: boolean;
   /** Fired when the Replay tab is selected. */
   onSelectBrowser?: () => void;
+  /** Show the cross-harness "Diff" tab in Playground Compare mode. */
+  showDiffTab?: boolean;
+  diffActive?: boolean;
+  onSelectDiff?: () => void;
   /** `fullWidth`: equal-width segments across the container (e.g. chat trace header). */
   layout?: "default" | "fullWidth";
   /** `segment`: dense preview header; `result`: full iteration report tabs. */
@@ -77,9 +85,9 @@ export function TraceViewModeTabs({
     "shrink-0",
     resultTabs ? "h-5 w-5" : "h-3 w-3",
   );
-  // When the App or Steps tab is active no standard tab is highlighted.
+  // When an out-of-union tab is active no standard tab is highlighted.
   const standardActive = (m: TraceViewMode) =>
-    !browserActive && !stepsActive && !scorecardActive && mode === m;
+    !browserActive && !stepsActive && !scorecardActive && !diffActive && mode === m;
   const selectedProps = (active: boolean) =>
     resultTabs ? { "aria-pressed": active } : {};
 
@@ -212,6 +220,26 @@ export function TraceViewModeTabs({
       <span className="truncate">Replay</span>
     </button>
   ) : null;
+  const diffTab = showDiffTab ? (
+    <button
+      key="diff"
+      type="button"
+      {...selectedProps(diffActive)}
+      onClick={() => {
+        track("trace_view_mode_changed", {
+          location: "trace_view_mode_tabs",
+          mode: "diff",
+        });
+        onSelectDiff?.();
+      }}
+      className={tabClass(diffActive)}
+      title="Compare aligned tool steps and workspace diffs across harnesses"
+      data-testid="trace-viewer-diff-tab"
+    >
+      <GitCompareArrows className={iconClassName} />
+      <span className="truncate">Diff</span>
+    </button>
+  ) : null;
   const rawTab = (
     <button
       key="raw"
@@ -237,18 +265,19 @@ export function TraceViewModeTabs({
   // answers "did this case's scorers hold", which is the question, and Steps
   // answers "in what order did it run", which is the follow-up.
   const tabs = fullWidth
-    ? [chatTab, toolsTab, timelineTab, browserTab, rawTab]
+    ? [chatTab, toolsTab, timelineTab, diffTab, browserTab, rawTab]
     : showScorecardTab
       ? [
           scorecardTab,
           chatTab,
           toolsTab,
           timelineTab,
+          diffTab,
           stepsTab,
           browserTab,
           rawTab,
         ]
-      : [stepsTab, chatTab, toolsTab, timelineTab, browserTab, rawTab];
+      : [stepsTab, chatTab, toolsTab, timelineTab, diffTab, browserTab, rawTab];
 
   return (
     <div
