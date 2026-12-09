@@ -432,4 +432,31 @@ describe("normalizeRateLimit", () => {
     expect(normalizeRateLimit(undefined)).toBeNull();
     expect(normalizeRateLimit({ "_claude/model": "x" })).toBeNull();
   });
+
+  it("preserves text content on one-shot tool_call updates (such as MCP startup failures)", () => {
+    const event = normalizeSessionUpdate({
+      sessionUpdate: "tool_call",
+      toolCallId: "mcp_startup.local_host.1",
+      title: "mcp__local_host__startup",
+      kind: "other",
+      status: "failed",
+      content: [
+        {
+          type: "content",
+          content: {
+            type: "text",
+            text: "MCP server `local_host` failed to start: connection refused",
+          },
+        },
+      ],
+    });
+    expect(event).toMatchObject({
+      type: "tool_call",
+      toolCallId: "mcp_startup.local_host.1",
+      title: "mcp__local_host__startup",
+      status: "failed",
+      text: "MCP server `local_host` failed to start: connection refused",
+    });
+    expect(AgentTraceEventBodySchema.safeParse(event).success).toBe(true);
+  });
 });

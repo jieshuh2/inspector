@@ -168,6 +168,33 @@ export function buildAgentSessionTraceEnvelope(
           messageStartIndex: callMsgIdx,
           messageEndIndex: callMsgIdx,
         };
+        if (
+          event.text !== undefined ||
+          event.rawOutput !== undefined ||
+          event.diffs !== undefined
+        ) {
+          const resultValue =
+            event.rawOutput !== undefined
+              ? event.rawOutput
+              : event.text !== undefined
+                ? event.text
+                : { diffs: event.diffs };
+          messages.push({
+            role: "tool",
+            content: [
+              {
+                type: "tool-result",
+                toolCallId: event.toolCallId,
+                toolName: event.title,
+                output:
+                  typeof resultValue === "string"
+                    ? { type: "text", value: resultValue }
+                    : { type: "json", value: toJsonValue(resultValue) },
+              },
+            ],
+          });
+          span.messageEndIndex = messages.length - 1;
+        }
         toolsById.set(event.toolCallId, span);
         break;
       }

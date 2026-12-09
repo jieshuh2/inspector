@@ -439,12 +439,18 @@ export function normalizeSessionUpdate(
         text: contentText(update.content).text,
       };
     case "tool_call": {
-      const { images } = toolImages(update.content, undefined);
+      const { images, output } = toolImages(update.content, update.rawOutput);
+      const text = toolContentText(update.content);
+      const diffs = toolDiffs(update.content);
       const toolName = vendorToolName(update._meta);
       return {
         type: "tool_call",
         toolCallId: update.toolCallId,
+        ...(text ? { text } : {}),
         ...(images.length ? { images } : {}),
+        ...(update.rawOutput !== undefined
+          ? { rawOutput: boundJson(output) }
+          : {}),
         title: update.title,
         ...(update.kind ? { kind: update.kind } : {}),
         ...(update.status ? { status: update.status } : {}),
@@ -455,6 +461,7 @@ export function normalizeSessionUpdate(
           ? { rawInput: boundJson(update.rawInput) }
           : {}),
         ...(toolName ? { toolName } : {}),
+        ...(diffs?.length ? { diffs } : {}),
       };
     }
     case "tool_call_update": {

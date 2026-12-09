@@ -233,7 +233,12 @@ function foldItems(
         status: event.status,
         locations: event.locations,
         rawInput: event.rawInput,
+        ...(event.text !== undefined ? { output: event.text } : {}),
+        ...(event.rawOutput !== undefined
+          ? { rawOutput: event.rawOutput }
+          : {}),
         ...(event.toolName ? { toolName: event.toolName } : {}),
+        ...(event.diffs !== undefined ? { diffs: event.diffs } : {}),
         ...(event.images?.length ? { images: event.images } : {}),
       };
       if (index === -1) return [...items, base];

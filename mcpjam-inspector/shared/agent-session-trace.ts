@@ -194,11 +194,14 @@ export const AgentTraceEventBodySchema = z.discriminatedUnion("type", [
     title: z.string(),
     kind: ToolKindSchema.optional(),
     status: ToolStatusSchema.optional(),
+    text: z.string().optional(),
+    rawOutput: OpaqueJsonSchema.optional(),
     locations: z.array(z.string()).optional(),
     rawInput: OpaqueJsonSchema.optional(),
     images: z.array(AgentImageSchema).max(4).optional(),
     /** The agent's own tool name (Claude Code's `Bash`, `Edit`, ...). */
     toolName: z.string().optional(),
+    diffs: z.array(AgentToolDiffSchema).optional(),
   }),
   z.object({
     type: z.literal("tool_call_update"),
