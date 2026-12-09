@@ -3,6 +3,7 @@ import { usePublishEventAgent } from "@/components/playground/events/event-agent
 import { LocalAgentPane } from "@/components/playground/local-agent-pane";
 import { TrajectoryDiffView } from "@/components/playground/trajectory-diff-view";
 import { buildCompareDiffLanes } from "@/components/playground/playground-compare-diff-lanes";
+import { usePlaygroundTrajectoryDiffEnabled } from "@/hooks/usePlaygroundTrajectoryDiffEnabled";
 import { buildAgentMcpServers } from "@/lib/agent-sessions/agent-mcp-servers";
 import { useLocalAgents } from "@/hooks/use-local-agents";
 import { useAgentSessionsAvailable } from "@/hooks/useAgentSessionsAvailable";
@@ -3214,7 +3215,9 @@ export function PlaygroundMain({
     (localAgents.enabled ||
       (traceViewsSupported &&
         (!isMultiModelLayoutMode || !effectiveHasMessages)));
+  const trajectoryDiffEnabled = usePlaygroundTrajectoryDiffEnabled();
   const canShowCompareDiff =
+    trajectoryDiffEnabled &&
     !tester &&
     ((isMultiHostMode &&
       clientResolutions.length + localAgents.active.length >= 2) ||
