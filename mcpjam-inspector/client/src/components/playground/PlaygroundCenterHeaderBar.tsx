@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { GitCompareArrows } from "lucide-react";
+import { Button } from "@mcpjam/design-system/button";
 import { cn } from "@/lib/utils";
 import { ClientContextHeader } from "@/components/shared/ClientContextHeader";
 import {
@@ -18,6 +20,10 @@ interface Props {
   showTraceTabs: boolean;
   mode: TraceViewMode;
   onModeChange: (m: TraceViewMode) => void;
+  showDiffTab?: boolean;
+  diffActive?: boolean;
+  onSelectDiff?: () => void;
+  onExitDiff?: () => void;
   activeProjectId: string | null;
   onSaveHostContext?: (
     projectId: string,
@@ -46,6 +52,10 @@ export function PlaygroundCenterHeaderBar({
   showTraceTabs,
   mode,
   onModeChange,
+  showDiffTab = false,
+  diffActive = false,
+  onSelectDiff,
+  onExitDiff,
   activeProjectId,
   onSaveHostContext,
   protocol,
@@ -82,6 +92,22 @@ export function PlaygroundCenterHeaderBar({
             leadHostInMultiHost={leadHostInMultiHost}
           />}
         </div>
+        {!showTraceTabs && showDiffTab ? (
+          <div className="flex shrink-0 items-center">
+            <Button
+              type="button"
+              size="sm"
+              variant={diffActive ? "secondary" : "outline"}
+              className="h-7 gap-1.5 px-2.5 text-xs"
+              aria-pressed={diffActive}
+              onClick={() => (diffActive ? onExitDiff?.() : onSelectDiff?.())}
+              data-testid="trace-viewer-diff-tab"
+            >
+              <GitCompareArrows className="size-3.5" aria-hidden />
+              <span>{diffActive ? "Back to compare" : "Diff"}</span>
+            </Button>
+          </div>
+        ) : null}
         {trailing ? (
           <div className="flex shrink-0 items-center">{trailing}</div>
         ) : null}
@@ -97,6 +123,9 @@ export function PlaygroundCenterHeaderBar({
               onModeChange(next);
             }}
             showToolsTab={false}
+            showDiffTab={showDiffTab}
+            diffActive={diffActive}
+            onSelectDiff={onSelectDiff}
           />
         </div>
       ) : null}
