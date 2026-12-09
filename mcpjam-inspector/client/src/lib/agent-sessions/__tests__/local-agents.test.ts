@@ -38,12 +38,14 @@ describe("startConfigFor", () => {
 
     expect(
       startConfigFor(COPILOT_AGENT, {
-        model: "claude-sonnet-4.5",
+        model: "claude-sonnet-5.5",
+        reasoning_effort: "high",
         mode: COPILOT_MODE_PLAN,
         allow_all: "off",
       }),
     ).toEqual([
-      { id: "model", value: "claude-sonnet-4.5" },
+      { id: "model", value: "claude-sonnet-5.5" },
+      { id: "reasoning_effort", value: "high" },
       { id: "mode", value: COPILOT_MODE_PLAN },
       { id: "allow_all", value: "off" },
     ]);
@@ -76,9 +78,10 @@ describe("LOCAL_AGENTS", () => {
     }
   });
 
-  it("gives Copilot pre-start model, mode, and permissions options", () => {
+  it("gives Copilot pre-start model, reasoning effort, mode, and permissions options", () => {
     expect(COPILOT_AGENT.startOptions.map((option) => option.id)).toEqual([
       "model",
+      "reasoning_effort",
       "mode",
       "allow_all",
     ]);

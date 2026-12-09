@@ -86,10 +86,12 @@ export function LocalAgentSettings({
         choices.push({ value: choice.value, name: choice.name });
       }
     }
-    for (const preset of agent.modelPresets) {
-      if (!seen.has(preset.value)) {
-        seen.add(preset.value);
-        choices.push({ value: preset.value, name: preset.label });
+    if (choices.length === 0) {
+      for (const preset of agent.modelPresets) {
+        if (!seen.has(preset.value)) {
+          seen.add(preset.value);
+          choices.push({ value: preset.value, name: preset.label });
+        }
       }
     }
     if (
