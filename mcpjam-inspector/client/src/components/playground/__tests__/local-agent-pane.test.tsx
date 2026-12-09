@@ -110,7 +110,7 @@ describe("LocalAgentPane", () => {
     expect(createFrame?.payload).toMatchObject({
       type: "create_session",
       cli: "copilot",
-      cwd: "/tmp/mcpjam-work",
+      cwd: "/tmp/mcpjam-work/copilot",
     });
 
     const requestId =
@@ -550,7 +550,7 @@ describe("LocalAgentPane", () => {
     expect(createFrame?.payload).toMatchObject({
       type: "create_session",
       cli: "claude-code",
-      cwd: "/tmp/mcpjam-work",
+      cwd: "/tmp/mcpjam-work/claude-code",
       config: [
         { id: "mode", value: "bypassPermissions" },
         { id: "model", value: "haiku" },
@@ -558,5 +558,22 @@ describe("LocalAgentPane", () => {
       ],
     });
     expect(screen.getByTestId("claude-status-badge")).toBeTruthy();
+  });
+
+  it("hides the per-pane Chat/Trace/Raw switcher when controlled by Compare viewMode", () => {
+    const projectId = `proj-controlled-${projectSeq}`;
+    const store = new AgentSessionsStore(projectId);
+    render(
+      <LocalAgentPane
+        agent={COPILOT_AGENT}
+        projectId={projectId}
+        store={store}
+        viewMode="chat"
+        onViewModeChange={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Chat" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Trace" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Raw" })).toBeNull();
   });
 });

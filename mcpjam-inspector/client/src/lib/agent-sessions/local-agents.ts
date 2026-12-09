@@ -63,6 +63,13 @@ export const CODEX_AGENT: LocalAgentDescriptor = {
   signIn: "your local Codex login",
 };
 
+export const COPILOT_MODE_AGENT =
+  "https://agentclientprotocol.com/protocol/session-modes#agent";
+export const COPILOT_MODE_PLAN =
+  "https://agentclientprotocol.com/protocol/session-modes#plan";
+export const COPILOT_MODE_AUTOPILOT =
+  "https://agentclientprotocol.com/protocol/session-modes#autopilot";
+
 export const COPILOT_AGENT: LocalAgentDescriptor = {
   cli: "copilot",
   laneId: "local:copilot",
@@ -84,7 +91,8 @@ export const COPILOT_AGENT: LocalAgentDescriptor = {
     { value: "gpt-5-mini", label: "GPT-5 Mini" },
   ],
   modelPlaceholder: "Or enter model id (e.g. claude-sonnet-4.5)",
-  startConfig: [],
+  // Compare runs are unattended, so permissions are approved by default.
+  startConfig: [{ id: "allow_all", value: "on" }],
   startOptions: [
     {
       id: "model",
@@ -96,6 +104,24 @@ export const COPILOT_AGENT: LocalAgentDescriptor = {
         { value: "claude-haiku-4.5", label: "Claude Haiku 4.5" },
         { value: "gpt-5", label: "GPT-5" },
         { value: "gpt-5-mini", label: "GPT-5 Mini" },
+      ],
+    },
+    {
+      id: "mode",
+      name: "Mode",
+      choices: [
+        { value: COPILOT_MODE_AGENT, label: "Agent" },
+        { value: COPILOT_MODE_PLAN, label: "Plan" },
+        { value: COPILOT_MODE_AUTOPILOT, label: "Autopilot" },
+      ],
+    },
+    {
+      id: "allow_all",
+      name: "Permissions",
+      choices: [
+        { value: "on", label: "Allow All" },
+        { value: "auto", label: "Assisted" },
+        { value: "off", label: "Manual" },
       ],
     },
   ],
@@ -182,4 +208,35 @@ export function localAgentLogo(
   themeMode: "light" | "dark",
 ): string {
   return themeMode === "dark" ? agent.logo.dark : agent.logo.light;
+}
+
+/**
+ * Isolated per-agent default workspace inside the project's MCPJam workspace
+ * root so parallel harnesses (Codex, Copilot, Claude Code) never read or
+ * overwrite each other's files.
+ */
+export function defaultWorkingDirectoryForLocalAgent(
+  projectDefaultWorkspace: string | null,
+  cli: AgentCliId,
+): string | null {
+  if (!projectDefaultWorkspace) return null;
+  const sep =
+    projectDefaultWorkspace.includes("\\") &&
+    !projectDefaultWorkspace.includes("/")
+      ? "\\"
+      : "/";
+  const trimmed = projectDefaultWorkspace.replace(/[\\/]+$/, "");
+  return `${trimmed}${sep}${cli}`;
+}
+
+export function isDefaultWorkingDirectoryForLocalAgent(
+  cwd: string | null | undefined,
+  projectDefaultWorkspace: string | null,
+  cli: AgentCliId,
+): boolean {
+  if (!cwd || !projectDefaultWorkspace) return false;
+  return (
+    cwd === projectDefaultWorkspace ||
+    cwd === defaultWorkingDirectoryForLocalAgent(projectDefaultWorkspace, cli)
+  );
 }

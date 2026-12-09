@@ -18,6 +18,8 @@ import type {
   AgentSessionsStore,
 } from "@/lib/agent-sessions/agent-sessions-store";
 import {
+  defaultWorkingDirectoryForLocalAgent,
+  isDefaultWorkingDirectoryForLocalAgent,
   startConfigFor,
   type LocalAgentDescriptor,
 } from "@/lib/agent-sessions/local-agents";
@@ -112,13 +114,24 @@ export function LocalAgentSettings({
         (a.summary?.updatedAt ?? a.summary?.createdAt ?? 0),
     );
 
+  const agentDefaultWorkspace = defaultWorkingDirectoryForLocalAgent(
+    snapshot.defaultWorkingDirectory,
+    agent.cli,
+  );
+  const existingCwd = entry?.summary?.cwd;
   const workingFolder =
     cwdOverride ??
-    entry?.summary?.cwd ??
-    snapshot.defaultWorkingDirectory ??
+    (existingCwd && existingCwd !== snapshot.defaultWorkingDirectory
+      ? existingCwd
+      : agentDefaultWorkspace) ??
     "";
   const usesDefault =
-    !workingFolder || workingFolder === snapshot.defaultWorkingDirectory;
+    !workingFolder ||
+    isDefaultWorkingDirectoryForLocalAgent(
+      workingFolder,
+      snapshot.defaultWorkingDirectory,
+      agent.cli,
+    );
 
   const canStart =
     connected &&
@@ -179,7 +192,7 @@ export function LocalAgentSettings({
         )}
       </ComparePaneSettingsSection>
 
-      {!active ? (
+      {!active && agent.startOptions.length > 0 ? (
         <ComparePaneSettingsSection title="Next session">
           <LocalAgentStartOptions
             agent={agent}
@@ -471,14 +484,14 @@ export function LocalAgentSettings({
                 disabled={starting}
                 aria-invalid={Boolean(folderError)}
               />
-              {snapshot.defaultWorkingDirectory ? (
+              {agentDefaultWorkspace ? (
                 <Button
                   type="button"
                   size="sm"
                   variant="ghost"
                   disabled={starting}
                   onClick={() => {
-                    setCwdOverride(snapshot.defaultWorkingDirectory);
+                    setCwdOverride(agentDefaultWorkspace);
                     setFolderError(null);
                   }}
                 >
