@@ -87,7 +87,6 @@ export function TraceViewModeTabs({
   );
   // When an out-of-union tab is active no standard tab is highlighted.
   const standardActive = (m: TraceViewMode) =>
-  const standardActive = (m: TraceViewMode) =>
     !browserActive && !stepsActive && !scorecardActive && !diffActive && mode === m;
   const selectedProps = (active: boolean) => ({
     "data-state": active ? "active" : "inactive",
