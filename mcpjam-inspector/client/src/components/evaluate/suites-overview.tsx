@@ -27,6 +27,7 @@ import {
   harnessLogoName,
   loadSuiteLocalHarnessPrefs,
 } from "./local-evals/suite-local-harness-prefs";
+import { useSuitesLocalSummary } from "./local-evals/use-local-eval-hooks";
 import {
   getEffectiveSuiteServers,
   suiteHasRunnableServers,
@@ -140,6 +141,7 @@ function OverviewBody({
   const [clientFilter, setClientFilter] = useState(ALL_EVAL_FILTER_VALUES);
   const [serverFilter, setServerFilter] = useState(ALL_EVAL_FILTER_VALUES);
   const [modelFilter, setModelFilter] = useState(ALL_EVAL_FILTER_VALUES);
+  const localSummaryBySuite = useSuitesLocalSummary();
   // Resolved once per suite per data change, not four times per render: the
   // model pass alone is a scan of `environments` for every environment id.
   const resolved = useMemo(() => {
@@ -160,11 +162,20 @@ function OverviewBody({
       // the column and, worse, in the filter's option list.
       const hostStyles = new Map<string, string | null | undefined>();
       const localPrefs = HOSTED_MODE ? null : loadSuiteLocalHarnessPrefs(suite._id);
-      const localClients = (localPrefs?.harnesses ?? []).map((id) => {
-        const name = harnessDisplayName(id);
-        hostStyles.set(name, harnessLogoName(id) ?? id);
-        return name;
-      });
+      const localRunMeta = localSummaryBySuite.get(suite._id);
+      const localClients = [
+        ...new Set([
+          ...(localPrefs?.harnesses ?? []).map((id) => {
+            const name = harnessDisplayName(id);
+            hostStyles.set(name, harnessLogoName(id) ?? id);
+            return name;
+          }),
+          ...(localRunMeta?.clients ?? []),
+        ]),
+      ];
+      for (const [k, v] of localRunMeta?.hostStyles ?? []) {
+        if (!hostStyles.has(k)) hostStyles.set(k, v);
+      }
       const cloudClients = ids
         .map((id) => {
           const name =
@@ -180,9 +191,14 @@ function OverviewBody({
       const clients = [...new Set([...localClients, ...cloudClients])];
       // `null` where the model is not resolved YET, so the placeholder stays a
       // display string and never becomes a value the Model filter offers.
-      const localModels = Object.values(localPrefs?.modelOverrides ?? {}).filter(
-        (model): model is string => Boolean(model?.trim()),
-      );
+      const localModels = [
+        ...new Set([
+          ...Object.values(localPrefs?.modelOverrides ?? {}).filter(
+            (model): model is string => Boolean(model?.trim()),
+          ),
+          ...(localRunMeta?.models ?? []),
+        ]),
+      ];
       const cloudModels = suite.environmentIds?.length
         ? suite.environmentIds.map((id) => {
             const environment = environmentsById.get(id);
@@ -204,7 +220,7 @@ function OverviewBody({
       return [suite._id, { clients, hostStyles, models }] as const;
     });
     return new Map(entries);
-  }, [overview, environments, hostNamesById, hostModelsById]);
+  }, [overview, environments, hostNamesById, hostModelsById, localSummaryBySuite]);
   const clientsForSuite = (suite: EvalSuite) =>
     resolved.get(suite._id)?.clients ?? [];
   const modelsForSuite = (suite: EvalSuite) =>

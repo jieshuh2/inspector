@@ -234,9 +234,11 @@ function CaseComparisonDetail({
 export function LocalEvalRunReport({
   run,
   onStop,
+  stopping = false,
 }: {
   run: LocalEvalRun;
   onStop: () => void;
+  stopping?: boolean;
 }) {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const finished = run.results.filter(
@@ -315,8 +317,8 @@ export function LocalEvalRunReport({
               </Button>
             </>
           ) : (
-            <Button variant="outline" size="sm" onClick={onStop}>
-              Stop run
+            <Button variant="outline" size="sm" disabled={stopping} onClick={onStop}>
+              {stopping ? "Stopping..." : "Stop run"}
             </Button>
           )}
         </div>
@@ -400,11 +402,19 @@ export function LocalEvalRunReport({
               <tr className="border-b border-border">
                 <th className="w-6 p-2" />
                 <th className="p-2">Test case</th>
-                {run.harnesses.map((harnessId) => (
-                  <th key={harnessId} className="p-2">
-                    <HarnessLabel harnessId={harnessId} />
-                  </th>
-                ))}
+                {run.harnesses.map((harnessId) => {
+                  const summary = run.summaries.find((s) => s.harnessId === harnessId);
+                  return (
+                    <th key={harnessId} className="p-2">
+                      <HarnessLabel harnessId={harnessId} />
+                      {run.harnesses.length > 1 && summary?.model ? (
+                        <div className="font-mono text-[10px] font-normal text-muted-foreground">
+                          {summary.model}
+                        </div>
+                      ) : null}
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>

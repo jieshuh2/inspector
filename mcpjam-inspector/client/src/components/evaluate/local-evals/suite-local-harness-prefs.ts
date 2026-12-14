@@ -76,16 +76,18 @@ export function saveSuiteLocalHarnessPrefs(
 }
 
 export function harnessDisplayName(id: string): string {
-  const known = DESCRIPTORS[id];
+  const base = id.split("::")[0] ?? id;
+  const known = DESCRIPTORS[base];
   if (known) return known.label;
-  if (id === "api") return "LLM API";
-  return id;
+  if (base === "api") return "LLM API";
+  return base;
 }
 
 export function harnessLogoName(id: string): string | null {
-  const known = DESCRIPTORS[id];
+  const base = id.split("::")[0] ?? id;
+  const known = DESCRIPTORS[base];
   if (known) return known.hostLogoName;
-  if (id === "cursor") return "Cursor";
+  if (base === "cursor") return "Cursor";
   return null;
 }
 

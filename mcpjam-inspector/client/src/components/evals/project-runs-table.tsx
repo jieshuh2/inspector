@@ -392,14 +392,14 @@ export function ProjectRunsTable({
       rows.filter(
         (row) =>
           (suiteFilter === ALL_SUITES || row.suiteId === suiteFilter) &&
-          (origins.length === 0 ||
-            // Resolve the DISPLAYED origin (verified attribution, then the
-            // declared launcher, then the stamp) so a chip matches the badge.
-            origins.includes(
-              (resolveRunOrigin(row) ?? "ui") as (typeof origins)[number],
-            )),
+          (sourceFilter.size === 0 ||
+            (isLocalEvalRunId(row._id)
+              ? sourceFilter.has("local")
+              : origins.includes(
+                  (resolveRunOrigin(row) ?? "ui") as (typeof origins)[number],
+                ))),
       ),
-    [rows, suiteFilter, historyMetricsEnabled, origins],
+    [rows, suiteFilter, historyMetricsEnabled, origins, sourceFilter],
   );
 
   // Hydrate loaded history before display filters: options and comparison baselines
@@ -467,10 +467,12 @@ export function ProjectRunsTable({
   };
   const projectEnvironmentsEnabled = useProjectEnvironmentsEnabled();
   const platformPostLaunchEnabled = usePlatformPostLaunchEnabled();
-  const platformFilters = useMemo(
-    () => visibleRunOriginFilters(platformPostLaunchEnabled),
-    [platformPostLaunchEnabled],
-  );
+  const platformFilters = useMemo(() => {
+    const base = visibleRunOriginFilters(platformPostLaunchEnabled);
+    return projectedLocalRuns.length > 0
+      ? [{ value: "local", label: "Local", origins: [] }, ...base]
+      : base;
+  }, [platformPostLaunchEnabled, projectedLocalRuns.length]);
   // A chip that disappears takes its filter with it. `platform-post-launch`
   // can go off mid-session — PostHog re-reads flags, and an unresolved read is
   // off — which would otherwise leave the table filtered by a chip no longer
@@ -603,13 +605,15 @@ export function ProjectRunsTable({
       platform: {
         selected: [...sourceFilter],
         values: (row) =>
-          platformFilters
-            .filter((filter) =>
-              originsForFilters([filter.value]).includes(
-                resolveRunOrigin(row) ?? "ui",
-              ),
-            )
-            .map((filter) => filter.value),
+          isLocalEvalRunId(row._id)
+            ? ["local"]
+            : platformFilters
+                .filter((filter) =>
+                  originsForFilters([filter.value]).includes(
+                    resolveRunOrigin(row) ?? "ui",
+                  ),
+                )
+                .map((filter) => filter.value),
       },
       suite: {
         selected: suiteFilter === ALL_SUITES ? [] : [suiteFilter],

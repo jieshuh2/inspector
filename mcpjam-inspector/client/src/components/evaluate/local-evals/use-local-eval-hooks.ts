@@ -27,17 +27,22 @@ import {
   fetchLocalEvalHosts,
   fetchLocalEvalRuns,
   startLocalEvalRun,
+  stopLocalEvalRun,
   type LocalEvalPermissionPolicy,
   type LocalEvalRunSummary,
 } from "./local-evals-api";
 import { projectLocalRuns, type ProjectedLocalRun } from "./local-run-projection";
 import {
   harnessDisplayName,
+  harnessLogoName,
   loadSuiteLocalHarnessPrefs,
   saveSuiteLocalHarnessPrefs,
   toLocalAgentEntries,
 } from "./suite-local-harness-prefs";
-import type { CustomLocalHttpServer } from "./SuiteRunLocalOptions";
+import type {
+  ActiveLocalRunNotice,
+  CustomLocalHttpServer,
+} from "./SuiteRunLocalOptions";
 
 const loadLocalHosts = (_key: string, signal: AbortSignal) =>
   fetchLocalEvalHosts(signal);
@@ -70,6 +75,15 @@ export function useOverviewLocalRuns(
       ),
     [suiteOverview],
   );
+  const displayServerBySanitized = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const entry of suiteOverview ?? []) {
+      for (const name of getEffectiveSuiteServers(entry.suite)) {
+        map.set(sanitizeAgentMcpServerName(name), name);
+      }
+    }
+    return map;
+  }, [suiteOverview]);
   const projectedLocalRuns = useMemo(() => {
     const raw = query.data ?? [];
     if (raw.length === 0) return [];
@@ -77,8 +91,14 @@ export function useOverviewLocalRuns(
       suiteOverview != null
         ? raw.filter((run) => suiteNameById.has(run.suiteId))
         : raw;
-    return projectLocalRuns(scoped, suiteNameById);
-  }, [query.data, suiteOverview, suiteNameById]);
+    const normalized = scoped.map((run) => ({
+      ...run,
+      serverNames: run.serverNames.map(
+        (name) => displayServerBySanitized.get(name) ?? name,
+      ),
+    }));
+    return projectLocalRuns(normalized, suiteNameById);
+  }, [query.data, suiteOverview, suiteNameById, displayServerBySanitized]);
 
   const deleteLocalRun = async (runId: string) => {
     try {
@@ -93,6 +113,60 @@ export function useOverviewLocalRuns(
   };
 
   return { projectedLocalRuns, deleteLocalRun };
+}
+
+export type SuiteLocalOverviewMeta = {
+  clients: string[];
+  hostStyles: Map<string, string | null | undefined>;
+  models: string[];
+  localOnly: boolean;
+  latestAt: number;
+};
+
+export function useSuitesLocalSummary(): ReadonlyMap<
+  string,
+  SuiteLocalOverviewMeta
+> {
+  const query = useG2OQuery(
+    HOSTED_MODE ? null : "suites-overview:local-eval-runs",
+    loadAllLocalRuns,
+    hasActiveLocalRun,
+  );
+  return useMemo(() => {
+    const bySuite = new Map<string, SuiteLocalOverviewMeta>();
+    if (HOSTED_MODE) return bySuite;
+    const ensure = (suiteId: string): SuiteLocalOverviewMeta => {
+      let entry = bySuite.get(suiteId);
+      if (!entry) {
+        entry = {
+          clients: [],
+          hostStyles: new Map(),
+          models: [],
+          localOnly: false,
+          latestAt: 0,
+        };
+        bySuite.set(suiteId, entry);
+      }
+      return entry;
+    };
+    const addClient = (meta: SuiteLocalOverviewMeta, harnessId: string) => {
+      const name = harnessDisplayName(harnessId);
+      if (!meta.clients.includes(name)) meta.clients.push(name);
+      if (!meta.hostStyles.has(name)) {
+        meta.hostStyles.set(name, harnessLogoName(harnessId) ?? harnessId);
+      }
+    };
+    for (const run of query.data ?? []) {
+      const meta = ensure(run.suiteId);
+      meta.latestAt = Math.max(meta.latestAt, run.createdAt);
+      for (const h of run.harnesses) addClient(meta, h);
+      for (const s of run.summaries) {
+        const model = s.model?.trim();
+        if (model && !meta.models.includes(model)) meta.models.push(model);
+      }
+    }
+    return bySuite;
+  }, [query.data]);
 }
 
 export function useSuiteLocalRuns(suiteId: string, suiteName: string) {
@@ -368,6 +442,27 @@ export function useSuiteRunMatrixLocal(args: {
     selectedServers ??
     (defaultServers.length > 0 ? defaultServers : connectedServerNames);
 
+  const [activeRefreshNonce, setActiveRefreshNonce] = useState(0);
+  const [stoppingActiveRun, setStoppingActiveRun] = useState(false);
+  const activeRunsQuery = useG2OQuery(
+    HOSTED_MODE ? null : `suite-run-matrix:active-local-runs:${activeRefreshNonce}`,
+    loadAllLocalRuns,
+    hasActiveLocalRun,
+  );
+  const runningLocal = (activeRunsQuery.data ?? []).find(
+    (run) => run.status === "running",
+  );
+  const activeRun: ActiveLocalRunNotice | null = runningLocal
+    ? {
+        id: runningLocal.id,
+        suiteName: runningLocal.suiteName,
+        clientLabel: runningLocal.harnesses
+          .map((id) => harnessDisplayName(id))
+          .join(", "),
+        phase: runningLocal.phase,
+      }
+    : null;
+
   const hostsQuery = useG2OQuery(
     HOSTED_MODE ? null : "suite-run-matrix:local-eval-hosts",
     loadLocalHosts,
@@ -419,10 +514,17 @@ export function useSuiteRunMatrixLocal(args: {
       url: entry.url,
       headers: [],
     }));
-    const selectedEntries = localServerEntries
-      .filter((entry) => effectiveServers.includes(entry.name))
-      .map((entry) => entry.agentServer);
-    const mcpServers = [...selectedEntries, ...customEntries];
+    const selectedEntries = localServerEntries.filter((entry) =>
+      effectiveServers.includes(entry.name),
+    );
+    const mcpServers = [
+      ...selectedEntries.map((entry) => entry.agentServer),
+      ...customEntries,
+    ];
+    const displayServerNames = [
+      ...selectedEntries.map((entry) => entry.name),
+      ...customEntries.map((entry) => entry.name),
+    ];
     const runId = await startLocalEvalRun({
       suiteId: suite._id,
       inlineSuite: {
@@ -432,7 +534,7 @@ export function useSuiteRunMatrixLocal(args: {
       },
       harnesses: selectedLocalHarnesses,
       mcpServers,
-      serverNames: mcpServers.map((server) => server.name),
+      serverNames: displayServerNames,
       trials: Math.min(Math.max(iterationOverride || 1, 1), 5),
       permissionPolicy,
       modelOverrides:
@@ -473,6 +575,24 @@ export function useSuiteRunMatrixLocal(args: {
         setCustomServers((prev) => prev.filter((item) => item.url !== url)),
       permissionPolicy,
       onPermissionPolicyChange: setPermissionPolicy,
+      activeRun,
+      stoppingActiveRun,
+      onStopActiveRun: activeRun
+        ? () => {
+            setStoppingActiveRun(true);
+            void stopLocalEvalRun(activeRun.id)
+              .then(() => {
+                setActiveRefreshNonce((n) => n + 1);
+                toast.success("Stopped active local run");
+              })
+              .catch((err) => {
+                toast.error(
+                  err instanceof Error ? err.message : "Failed to stop active run",
+                );
+              })
+              .finally(() => setStoppingActiveRun(false));
+          }
+        : undefined,
     },
   };
 }

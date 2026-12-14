@@ -4,7 +4,7 @@
  * in EvalTargetMatrix: permission policy + connected or direct-URL MCP servers.
  */
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Loader2, Plus, Square, Trash2 } from "lucide-react";
 import { Button } from "@mcpjam/design-system/button";
 import { Input } from "@mcpjam/design-system/input";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,13 @@ function deriveServerName(rawUrl: string): string {
   }
 }
 
+export type ActiveLocalRunNotice = {
+  id: string;
+  suiteName: string;
+  clientLabel: string;
+  phase: string;
+};
+
 export function SuiteRunLocalOptions({
   connectedServerNames,
   selectedServerNames,
@@ -33,6 +40,9 @@ export function SuiteRunLocalOptions({
   onRemoveCustomServer,
   permissionPolicy,
   onPermissionPolicyChange,
+  activeRun,
+  onStopActiveRun,
+  stoppingActiveRun = false,
   disabled = false,
 }: {
   connectedServerNames: readonly string[];
@@ -43,6 +53,9 @@ export function SuiteRunLocalOptions({
   onRemoveCustomServer: (url: string) => void;
   permissionPolicy: LocalEvalPermissionPolicy;
   onPermissionPolicyChange: (policy: LocalEvalPermissionPolicy) => void;
+  activeRun?: ActiveLocalRunNotice | null;
+  onStopActiveRun?: () => void;
+  stoppingActiveRun?: boolean;
   disabled?: boolean;
 }) {
   const [urlInput, setUrlInput] = useState("");
@@ -96,6 +109,35 @@ export function SuiteRunLocalOptions({
           ))}
         </div>
       </div>
+
+      {activeRun ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-background px-3 py-2 text-xs"
+          data-testid="suite-run-active-local-notice"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+            <span className="truncate text-foreground">
+              {activeRun.clientLabel} on <strong>{activeRun.suiteName}</strong>{" "}
+              is still running
+            </span>
+          </div>
+          {onStopActiveRun ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 shrink-0 gap-1 text-xs"
+              disabled={disabled || stoppingActiveRun}
+              onClick={onStopActiveRun}
+              data-testid="suite-run-stop-active-local"
+            >
+              <Square className="size-3" />
+              {stoppingActiveRun ? "Stopping..." : "Stop active run"}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="space-y-1.5">
         <span className="block text-[11px] font-medium text-muted-foreground">

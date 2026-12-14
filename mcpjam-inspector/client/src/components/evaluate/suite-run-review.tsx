@@ -208,6 +208,15 @@ export function SuiteRunReviewContent({
       }),
     ),
   );
+  const [iterationsTouched, setIterationsTouched] = useState(false);
+  const effectiveIterations =
+    !iterationsTouched && initialIterations != null
+      ? String(initialIterations)
+      : iterations;
+  const handleIterationsChange = (next: string) => {
+    setIterationsTouched(true);
+    setIterations(next);
+  };
   const [starting, setStarting] = useState(false);
   const [mode, setMode] = useState<RunMode>("live");
   // Only a frozen run names its mode; a live one sends what it always has.
@@ -227,7 +236,7 @@ export function SuiteRunReviewContent({
     setCloudOnly(false);
   }, [iterations, selected, runAccounts, mode, matrix?.signature]);
   const lock = useRef(false);
-  const count = Number(iterations);
+  const count = Number(effectiveIterations);
   const validCount = Number.isInteger(count) && count >= 1 && count <= 10;
   const activeTargets = targets.filter((target) =>
     selected.includes(target.id),
@@ -515,8 +524,8 @@ export function SuiteRunReviewContent({
             />
           )}
           <RunIterationControl
-            value={iterations}
-            onChange={setIterations}
+            value={effectiveIterations}
+            onChange={handleIterationsChange}
             disabled={starting}
           />
           <RunModeControl

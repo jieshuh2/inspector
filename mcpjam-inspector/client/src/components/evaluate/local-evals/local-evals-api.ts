@@ -78,13 +78,15 @@ export type LocalEvalPredicateOutcome = {
   reason: string;
 };
 
+export type LocalEvalColumnId = AgentCliId | `${AgentCliId}::compare`;
+
 export type LocalEvalCaseResult = {
   id: string;
   caseId: string;
   caseTitle: string;
   prompt: string;
   polarity?: LocalEvalCasePolarity;
-  harnessId: AgentCliId;
+  harnessId: LocalEvalColumnId;
   model?: string;
   trial: number;
   status: "queued" | "running" | "done" | "errored";
@@ -107,7 +109,7 @@ export type LocalEvalCaseResult = {
 };
 
 export type LocalEvalHarnessSummary = {
-  harnessId: AgentCliId;
+  harnessId: LocalEvalColumnId;
   model?: string;
   total: number;
   passed: number;
@@ -141,7 +143,7 @@ export type LocalEvalRun = {
   error?: string;
   suiteId: string;
   suiteName: string;
-  harnesses: AgentCliId[];
+  harnesses: LocalEvalColumnId[];
   serverNames: string[];
   trials: number;
   permissionPolicy?: LocalEvalPermissionPolicy;

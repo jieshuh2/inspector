@@ -620,6 +620,10 @@ function EvaluateTabContent({
           saveSuiteLocalHarnessPrefs(createdSuite._id, {
             harnesses: payload.localHarnesses,
             modelOverrides: payload.localModelOverrides,
+            localOnly:
+              !payload.environmentIds?.length && !payload.hostAttachments?.length
+                ? true
+                : undefined,
           });
         }
 

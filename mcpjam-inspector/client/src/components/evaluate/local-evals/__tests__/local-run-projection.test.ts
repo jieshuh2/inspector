@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { projectLocalRuns } from "../local-run-projection";
+import {
+  harnessDisplayName,
+  harnessLogoName,
+  loadSuiteLocalHarnessPrefs,
+  saveSuiteLocalHarnessPrefs,
+} from "../suite-local-harness-prefs";
 import type { LocalEvalRunSummary } from "../local-evals-api";
 
 function makeSummary(overrides: Partial<LocalEvalRunSummary>): LocalEvalRunSummary {
@@ -81,5 +87,22 @@ describe("projectLocalRuns", () => {
     expect(projected[1]?.historyRow.latencyMs).toBe(8200);
     expect(projected[1]?.historyRow.tokens).toBe(24000);
     expect(projected[1]?.historyRow.toolCalls).toBe(3);
+  });
+
+  it("strips ::compare suffix for same-harness comparison labels and persists localOnly prefs", () => {
+    expect(harnessDisplayName("codex::compare")).toBe("Codex");
+    expect(harnessLogoName("codex::compare")).toBe("Codex");
+    expect(harnessDisplayName("copilot::compare")).toBe("Copilot");
+    expect(harnessLogoName("copilot::compare")).toBe("Copilot CLI");
+
+    saveSuiteLocalHarnessPrefs("suite_local_only_test", {
+      harnesses: ["copilot"],
+      modelOverrides: { copilot: "claude-sonnet-5.5" },
+      localOnly: true,
+    });
+    const loaded = loadSuiteLocalHarnessPrefs("suite_local_only_test");
+    expect(loaded?.localOnly).toBe(true);
+    expect(loaded?.harnesses).toEqual(["copilot"]);
+    expect(loaded?.modelOverrides?.copilot).toBe("claude-sonnet-5.5");
   });
 });

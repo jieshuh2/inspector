@@ -713,6 +713,7 @@ export function ConfiguredSuiteRunReview(
   return (
     <SuiteRunReviewContent
       {...props}
+      preflight={hasLocalSelection && !hasCloudSelection ? undefined : props.preflight}
       initialIterations={
         hasLocalSelection && props.initialIterations == null
           ? 1

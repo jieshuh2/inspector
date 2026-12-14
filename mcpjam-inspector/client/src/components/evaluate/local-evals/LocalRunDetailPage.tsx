@@ -25,14 +25,18 @@ import {
   fetchLocalEvalRun,
   fetchLocalEvalRuns,
   stopLocalEvalRun,
+  type LocalEvalColumnId,
   type LocalEvalRun,
 } from "./local-evals-api";
 import { harnessDisplayName, harnessLogoName } from "./suite-local-harness-prefs";
 
 const NO_COMPARE = "__none__";
 
-const loadRun = (key: string, signal: AbortSignal, prev: LocalEvalRun | null) =>
-  fetchLocalEvalRun(key.slice("local-detail-run:".length), prev?.updatedAt, signal);
+const loadRun = (key: string, signal: AbortSignal, prev: LocalEvalRun | null) => {
+  const withoutPrefix = key.slice("local-detail-run:".length);
+  const runId = withoutPrefix.split("::")[0] ?? withoutPrefix;
+  return fetchLocalEvalRun(runId, prev?.updatedAt, signal);
+};
 
 const loadSuiteRuns = (key: string, signal: AbortSignal) =>
   fetchLocalEvalRuns(signal, key.slice("local-detail-siblings:".length));
@@ -40,16 +44,35 @@ const loadSuiteRuns = (key: string, signal: AbortSignal) =>
 const isRunActive = (run: LocalEvalRun) => run.status === "running";
 
 function mergeRunsForComparison(primary: LocalEvalRun, other: LocalEvalRun): LocalEvalRun {
-  const harnesses = [...primary.harnesses];
+  const primarySet = new Set<LocalEvalColumnId>(primary.harnesses);
+  const remap = new Map<LocalEvalColumnId, LocalEvalColumnId>();
+  const harnesses: LocalEvalColumnId[] = [...primary.harnesses];
   for (const h of other.harnesses) {
-    if (!harnesses.includes(h)) harnesses.push(h);
+    const key: LocalEvalColumnId =
+      primarySet.has(h) && !h.endsWith("::compare")
+        ? (`${h}::compare` as LocalEvalColumnId)
+        : h;
+    remap.set(h, key);
+    if (!harnesses.includes(key)) harnesses.push(key);
   }
+  const remappedResults = other.results.map((entry) => {
+    const nextHarness = remap.get(entry.harnessId) ?? entry.harnessId;
+    return nextHarness === entry.harnessId
+      ? entry
+      : { ...entry, id: `${entry.id}::compare`, harnessId: nextHarness };
+  });
+  const remappedSummaries = other.summaries.map((summary) => {
+    const nextHarness = remap.get(summary.harnessId) ?? summary.harnessId;
+    return nextHarness === summary.harnessId
+      ? summary
+      : { ...summary, harnessId: nextHarness };
+  });
   return {
     ...primary,
     suiteName: `${primary.suiteName} · Compare`,
     harnesses,
-    results: [...primary.results, ...other.results],
-    summaries: [...primary.summaries, ...other.summaries],
+    results: [...primary.results, ...remappedResults],
+    summaries: [...primary.summaries, ...remappedSummaries],
   };
 }
 
@@ -64,9 +87,15 @@ export function LocalRunDetailPage({
 }) {
   const [compareRunId, setCompareRunId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [stopping, setStopping] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
   const [deleting, setDeleting] = useState(false);
 
-  const runQuery = useG2OQuery(`local-detail-run:${runId}`, loadRun, isRunActive);
+  const runQuery = useG2OQuery(
+    `local-detail-run:${runId}::${refreshNonce}`,
+    loadRun,
+    isRunActive,
+  );
   const siblingsQuery = useG2OQuery(`local-detail-siblings:${suiteId}`, loadSuiteRuns);
   const compareQuery = useG2OQuery(
     compareRunId ? `local-detail-run:${compareRunId}` : null,
@@ -88,10 +117,14 @@ export function LocalRunDetailPage({
 
   const handleStop = async () => {
     setActionError(null);
+    setStopping(true);
     try {
       await stopLocalEvalRun(runId);
+      setRefreshNonce((n) => n + 1);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setStopping(false);
     }
   };
 
@@ -182,7 +215,7 @@ export function LocalRunDetailPage({
                 }
               >
                 <SelectTrigger
-                  className="h-8 w-56 text-xs"
+                  className="h-8 w-64 text-xs"
                   aria-label="Compare with another local run"
                   data-testid="local-run-compare-select"
                 >
@@ -228,7 +261,11 @@ export function LocalRunDetailPage({
 
       {actionError ? <p className="text-xs text-destructive">{actionError}</p> : null}
 
-      <LocalEvalRunReport run={displayedRun} onStop={() => void handleStop()} />
+      <LocalEvalRunReport
+        run={displayedRun}
+        onStop={() => void handleStop()}
+        stopping={stopping}
+      />
     </div>
   );
 }
